@@ -1,7 +1,22 @@
 'use client';
 
 import { MapContainer, TileLayer, Marker, Popup } from 'react-leaflet';
-import type { LatLngTuple } from 'leaflet';
+import { icon, type LatLngTuple } from 'leaflet';
+import 'leaflet/dist/leaflet.css';
+import markerIcon from 'leaflet/dist/images/marker-icon.png';
+import markerIcon2x from 'leaflet/dist/images/marker-icon-2x.png';
+import markerShadow from 'leaflet/dist/images/marker-shadow.png';
+
+// Leaflet's default icon paths don't survive bundling, so set them explicitly.
+const pin = icon({
+  iconUrl: markerIcon.src,
+  iconRetinaUrl: markerIcon2x.src,
+  shadowUrl: markerShadow.src,
+  iconSize: [25, 41],
+  iconAnchor: [12, 41],
+  popupAnchor: [1, -34],
+  shadowSize: [41, 41],
+});
 
 type L = {
   id: string;
@@ -22,16 +37,16 @@ export default function SearchMap({ listings }: { listings: L[] }) {
   );
 
   return (
-    <div className="h-[70vh] w-full rounded-xl overflow-hidden border">
+    <div className="h-[70vh] w-full relative z-0 rounded-xl overflow-hidden border">
       <MapContainer center={center} zoom={10} style={{ height: '100%', width: '100%' }}>
         <TileLayer
           url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"
-          attribution="&copy; OpenStreetMap"
+          attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
         />
         {withCoords.map((l) => {
           const pos: LatLngTuple = [l.latitude as number, l.longitude as number];
           return (
-            <Marker key={l.id} position={pos}>
+            <Marker key={l.id} position={pos} icon={pin}>
               <Popup>
                 <div className="text-sm">
                   <div className="font-medium">{l.title}</div>

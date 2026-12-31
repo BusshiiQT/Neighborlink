@@ -18,12 +18,17 @@ export async function POST(req: Request) {
     if (!user) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
 
     const body = await req.json();
-    const text: string = body?.text ?? '';
-    const tone: string = body?.tone ?? 'clear and friendly';
+    const text = String(body?.text ?? '').slice(0, 4000);
+    const tone = String(body?.tone ?? 'clear and friendly').slice(0, 60);
     if (!text.trim()) return NextResponse.json({ error: 'Missing `text`' }, { status: 400 });
 
     if (DEMO || !openai) {
-      return NextResponse.json({ rewritten: `[DEMO ${tone}] ${text}`, demo: true });
+      // No model in demo mode: only tidy spacing and capitalization.
+      const tidy = text.replace(/[ \t]+/g, ' ').trim();
+      return NextResponse.json({
+        rewritten: tidy.charAt(0).toUpperCase() + tidy.slice(1),
+        demo: true,
+      });
     }
 
     const prompt = [
@@ -38,11 +43,13 @@ export async function POST(req: Request) {
       model: 'gpt-4o-mini',
       messages: [{ role: 'user', content: prompt }],
       temperature: 0.4,
+      max_tokens: 1200,
     });
 
     const rewritten = resp.choices[0]?.message?.content?.trim() || text;
     return NextResponse.json({ rewritten });
-  } catch (e: any) {
-    return NextResponse.json({ error: e?.message || 'AI error' }, { status: 500 });
+  } catch (e) {
+    console.error('[AI rewrite]', e);
+    return NextResponse.json({ error: 'The AI helper is unavailable right now.' }, { status: 500 });
   }
 }

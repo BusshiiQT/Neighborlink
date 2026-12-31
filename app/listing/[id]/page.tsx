@@ -1,10 +1,12 @@
 // app/listing/[id]/page.tsx
 
+import { notFound } from 'next/navigation';
 import { getSupabaseServer } from '@/lib/supabaseServer';
 import FavoriteButton from '@/components/FavoriteButton';
 import MessageButton from '@/components/MessageButton';
 import Carousel from '@/components/Carousel';
 import AiNegotiator from '@/components/AiNegotiator';
+import LocalTime from '@/components/LocalTime';
 
 // Very lightweight UUID test: 8-4-4-4-12 hex
 function looksLikeUuid(v: string) {
@@ -29,6 +31,7 @@ export default async function ListingDetail({
 
   if (isDemo) {
     const demo = getDemoListing(id);
+    if (!demo) notFound();
     const images = demo.images.map((url: string) => ({ url }));
 
     return (
@@ -71,7 +74,7 @@ export default async function ListingDetail({
               <div className="rounded-xl border p-3">
                 <div className="text-slate-500">Posted</div>
                 <div className="font-medium">
-                  {new Date(demo.created_at).toLocaleString()}
+                  <LocalTime iso={demo.created_at} />
                 </div>
               </div>
 
@@ -114,7 +117,7 @@ export default async function ListingDetail({
               <div className="text-sm text-slate-400">
                 {demo.city}
                 {demo.state ? `, ${demo.state}` : ''} •{' '}
-                {new Date(demo.created_at).toLocaleDateString()}
+                <LocalTime iso={demo.created_at} dateOnly />
               </div>
 
               <AiNegotiator
@@ -129,8 +132,8 @@ export default async function ListingDetail({
                 </div>
 
                 <p className="text-slate-700">
-                  Use the AI suggestion above, then paste it into your
-                  messaging UI.
+                  This is a sample listing, so messages here are not
+                  delivered to anyone.
                 </p>
               </div>
 
@@ -148,13 +151,7 @@ export default async function ListingDetail({
   }
 
   // -------- REAL LISTINGS --------
-  if (!looksLikeUuid(id)) {
-    return (
-      <div className="max-w-6xl mx-auto px-4 py-12">
-        Listing not found. (Invalid id format)
-      </div>
-    );
-  }
+  if (!looksLikeUuid(id)) notFound();
 
   const supabase = await getSupabaseServer();
 
@@ -164,16 +161,14 @@ export default async function ListingDetail({
       'id,user_id,title,description,price,city,state,condition,latitude,longitude,category_id,created_at'
     )
     .eq('id', id)
-    .single();
+    .maybeSingle();
 
-  if (listingErr || !listing) {
-    return (
-      <div className="max-w-6xl mx-auto px-4 py-12">
-        Listing not found.
-        {listingErr ? ` (${listingErr.message})` : ''}
-      </div>
-    );
+  if (listingErr) {
+    console.error('[Listing] Failed to load:', listingErr.message);
+    throw new Error('Failed to load listing');
   }
+
+  if (!listing) notFound();
 
   const { data: media } = await supabase
     .from('listing_media')
@@ -242,7 +237,7 @@ export default async function ListingDetail({
               <div className="text-slate-500">Posted</div>
 
               <div className="font-medium">
-                {new Date(listing.created_at).toLocaleString()}
+                <LocalTime iso={listing.created_at} />
               </div>
             </div>
 
@@ -288,7 +283,7 @@ export default async function ListingDetail({
             <div className="text-sm text-slate-400">
               {listing.city || 'Chicagoland'}
               {listing.state ? `, ${listing.state}` : ''} •{' '}
-              {new Date(listing.created_at).toLocaleDateString()}
+              <LocalTime iso={listing.created_at} dateOnly />
             </div>
 
             <MessageButton
@@ -333,20 +328,5 @@ function getDemoListing(id: string) {
     },
   };
 
-  return (
-    catalog[id] ?? {
-      id,
-      title: 'Demo Listing',
-      description: 'This is a demo listing.',
-      price: null,
-      city: 'Chicago',
-      state: 'IL',
-      condition: '—',
-      created_at: new Date().toISOString(),
-      category: '—',
-      images: ['https://picsum.photos/id/1060/1200/800'],
-      latitude: 41.8781,
-      longitude: -87.6298,
-    }
-  );
+  return catalog[id] ?? null;
 }

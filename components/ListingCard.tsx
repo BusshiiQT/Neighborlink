@@ -31,7 +31,7 @@ export default function ListingCard({ listing }: { listing: ListingWithMedia }) 
         <div className="p-3 space-y-1">
           <div className="font-medium line-clamp-2">{listing.title}</div>
           <div className="text-lg">{listing.price == null ? '—' : `$${listing.price}`}</div>
-          <div className="text-xs text-slate-600">
+          <div className="text-xs text-slate-400">
             {listing.city ?? 'Chicagoland'} • {new Date(listing.created_at).toLocaleDateString()}
           </div>
         </div>

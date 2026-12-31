@@ -1,11 +1,13 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { Suspense, useEffect, useState } from 'react';
+import { useSearchParams } from 'next/navigation';
 import dynamic from 'next/dynamic';
 import { supabase } from '@/lib/supabaseClient';
 import ListingCard from '@/components/ListingCard';
 import FiltersBar, { type Filters } from '@/components/FiltersBar';
 import SaveSearchButton from '@/components/SaveSearchButton';
+import { toFilters } from '@/utils/searchFilters';
 
 const SearchMap = dynamic(() => import('@/components/SearchMap'), { ssr: false });
 
@@ -26,17 +28,24 @@ type Listing = {
 const PAGE_SIZE = 18;
 
 export default function SearchPage() {
-  const [filters, setFilters] = useState<Filters>({
-    q: '',
-    categoryId: '',
-    minPrice: '',
-    maxPrice: '',
-    city: '',
-  });
+  return (
+    <Suspense fallback={<div className="max-w-6xl mx-auto px-4 py-6">Loading…</div>}>
+      <SearchResults />
+    </Suspense>
+  );
+}
+
+function SearchResults() {
+  // Saved searches open this page with their filters in the URL
+  const searchParams = useSearchParams();
+  const [filters, setFilters] = useState<Filters>(() =>
+    toFilters(Object.fromEntries(searchParams))
+  );
 
   const [listings, setListings] = useState<Listing[]>([]);
-  const [loading, setLoading] = useState(false);
-  const [canLoadMore, setCanLoadMore] = useState(true);
+  const [loading, setLoading] = useState(true);
+  const [failed, setFailed] = useState(false);
+  const [canLoadMore, setCanLoadMore] = useState(false);
   const [page, setPage] = useState(0);
   const [mapView, setMapView] = useState(false);
 
@@ -45,6 +54,7 @@ export default function SearchPage() {
 
     (async () => {
       setLoading(true);
+      setFailed(false);
 
       let query = supabase
         .from('listings')
@@ -93,6 +103,7 @@ export default function SearchPage() {
 
       if (error) {
         console.error('[Search] Supabase error:', error.message);
+        setFailed(true);
 
         if (page === 0) {
           setListings([]);
@@ -154,7 +165,7 @@ export default function SearchPage() {
       <FiltersBar value={filters} onChange={onApply} />
 
       {mapView ? (
-        <SearchMap listings={listings as any} />
+        <SearchMap listings={listings} />
       ) : (
         <>
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
@@ -165,8 +176,18 @@ export default function SearchPage() {
               />
             ))}
 
-            {!loading && listings.length === 0 && (
-              <div className="text-slate-600">
+            {loading && listings.length === 0 && (
+              <div className="text-slate-400">Loading listings…</div>
+            )}
+
+            {failed && (
+              <div role="alert" className="text-red-400">
+                Could not load listings. Please try again.
+              </div>
+            )}
+
+            {!loading && !failed && listings.length === 0 && (
+              <div className="text-slate-400">
                 No listings match your filters.
               </div>
             )}

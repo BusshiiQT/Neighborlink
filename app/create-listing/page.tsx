@@ -21,6 +21,7 @@ export default function CreateListingPage() {
   const [lng, setLng] = useState<string>('');
   const [files, setFiles] = useState<File[]>([]);
   const [saving, setSaving] = useState(false);
+  const [aiNote, setAiNote] = useState('');
 
   // Auth check
   const [me, setMe] = useState<string | null>(null);
@@ -51,10 +52,11 @@ export default function CreateListingPage() {
       });
       const data = await res.json();
       if (data.error) return alert(data.error);
-      if (target === 'title') setTitle(data.result);
-      else setDesc(data.result);
-    } catch (e: any) {
-      alert(e?.message || 'AI rewrite failed');
+      if (target === 'title') setTitle(data.rewritten);
+      else setDesc(data.rewritten);
+      setAiNote(data.demo ? 'AI demo mode: this only tidied spacing and capitalization.' : '');
+    } catch {
+      alert('AI rewrite failed. Please try again.');
     }
   }
 
@@ -76,9 +78,10 @@ export default function CreateListingPage() {
       });
       const data = await res.json();
       if (data.error) return alert(data.error);
-      if (data.price) setPrice(String(data.price));
-    } catch (e: any) {
-      alert(e?.message || 'AI price failed');
+      if (data.suggestedPrice != null) setPrice(String(data.suggestedPrice));
+      setAiNote(data.demo ? 'AI demo mode: this is a sample price, not an estimate for your item.' : '');
+    } catch {
+      alert('AI price failed. Please try again.');
     }
   }
   // --- end AI helpers ---
@@ -90,16 +93,31 @@ export default function CreateListingPage() {
       return;
     }
 
+    // Accept "1,200" and "$1200", but never save an unreadable or negative price
+    const priceNum = price.trim() ? Number(price.replace(/[$,\s]/g, '')) : null;
+    if (priceNum !== null && (!Number.isFinite(priceNum) || priceNum < 0)) {
+      alert('Enter the price as a number, such as 4200.');
+      return;
+    }
+
+    // Parse optional coords
+    const latNum = lat.trim() ? Number(lat) : null;
+    const lngNum = lng.trim() ? Number(lng) : null;
+    if (
+      (latNum === null) !== (lngNum === null) ||
+      (latNum !== null && !(Math.abs(latNum) <= 90)) ||
+      (lngNum !== null && !(Math.abs(lngNum) <= 180))
+    ) {
+      alert('Enter both a valid latitude and longitude, or leave both empty.');
+      return;
+    }
+
     setSaving(true);
 
     // Tiny moderation heuristic for MVP
     const banned = ['wire transfer', 'gift card only', 'escort'];
     const risky = banned.some((w) => (title + ' ' + desc).toLowerCase().includes(w));
     const riskScore = risky ? 0.7 : 0.1;
-
-    // Parse optional coords
-    const latNum = lat.trim() ? Number(lat) : null;
-    const lngNum = lng.trim() ? Number(lng) : null;
 
     // 1) Insert listing
     const { data: created, error: insertErr } = await supabase
@@ -109,7 +127,7 @@ export default function CreateListingPage() {
           user_id: me,
           title: title.trim(),
           description: desc.trim() || null,
-          price: price.trim() ? Number(price) : null,
+          price: priceNum,
           currency: 'USD',
           category_id: categoryId === '' ? null : Number(categoryId),
           condition: condition || null,
@@ -133,18 +151,25 @@ export default function CreateListingPage() {
     const listingId = created.id as string;
 
     // 2) Upload images if any
-    for (const f of files) {
-      const path = `${me}/${listingId}/${Date.now()}-${f.name}`;
+    let failed = 0;
+    for (const [i, f] of files.entries()) {
+      // Storage rejects some characters that phones and computers put in file names
+      const safeName = f.name.replace(/[^a-zA-Z0-9._-]+/g, '_').slice(-80);
+      const path = `${me}/${listingId}/${Date.now()}-${i}-${safeName}`;
       const up = await supabase.storage.from('listing-images').upload(path, f, { upsert: true });
       if (!up.error) {
         const { data: pub } = supabase.storage.from('listing-images').getPublicUrl(path);
-        await supabase
+        const { error: mediaErr } = await supabase
           .from('listing_media')
           .insert([{ listing_id: listingId, url: pub.publicUrl, type: 'image' }]);
+        if (mediaErr) failed++;
+      } else {
+        failed++;
       }
     }
 
     setSaving(false);
+    if (failed) alert(`Your listing is live, but ${failed} photo(s) could not be uploaded.`);
     router.push(`/listing/${listingId}`);
   }
 
@@ -219,6 +244,8 @@ export default function CreateListingPage() {
             <DemoPill />
           </div>
         </div>
+
+        {aiNote && <p role="status" className="text-sm text-yellow-300">{aiNote}</p>}
 
         {/* Category + Condition */}
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">

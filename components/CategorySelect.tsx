@@ -90,7 +90,7 @@ export default function CategorySelect({
 
       {err && (
         <div className="text-xs text-amber-400">
-          Using fallback categories. Supabase error: {err}
+          Could not refresh categories. Showing the standard list.
         </div>
       )}
     </div>

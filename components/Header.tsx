@@ -156,6 +156,14 @@ export default function Header() {
                   </Link>
                   <Link
                     role="menuitem"
+                    href="/saved-searches"
+                    className="block px-3 py-2 text-sm hover:bg-slate-900"
+                    onClick={() => setOpen(false)}
+                  >
+                    Saved searches
+                  </Link>
+                  <Link
+                    role="menuitem"
                     href="/messages"
                     className="block px-3 py-2 text-sm hover:bg-slate-900"
                     onClick={() => setOpen(false)}
