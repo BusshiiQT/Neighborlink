@@ -39,7 +39,8 @@ export default function ModerationPage() {
   }, []);
 
   async function setStatus(id: string, status: string) {
-    await supabase.from('reports').update({ status }).eq('id', id);
+    const { error } = await supabase.from('reports').update({ status }).eq('id', id);
+    if (error) { alert('Could not update this report. Please try again.'); return; }
     setRows((prev) => prev.map((r) => (r.id === id ? { ...r, status } : r)));
   }
 
@@ -49,16 +50,16 @@ export default function ModerationPage() {
     <div className="max-w-6xl mx-auto px-4 py-6 space-y-4">
       <h1 className="text-xl font-semibold">Moderation queue</h1>
       {rows.length === 0 ? (
-        <div className="text-slate-600">Nothing to review.</div>
+        <div className="text-slate-400">Nothing to review.</div>
       ) : (
         <ul className="divide-y border rounded-lg">
           {rows.map((r) => (
             <li key={r.id} className="p-4 space-y-2">
-              <div className="text-sm text-slate-600">
+              <div className="text-sm text-slate-400">
                 <span className="font-medium">Target:</span> {r.target_type} • <span className="font-mono">{r.target_id}</span>
               </div>
-              <div className="text-sm"><span className="text-slate-600">Reason:</span> {r.reason ?? '—'}</div>
-              <div className="text-xs text-slate-500">{new Date(r.created_at).toLocaleString()}</div>
+              <div className="text-sm"><span className="text-slate-400">Reason:</span> {r.reason ?? '—'}</div>
+              <div className="text-xs text-slate-400">{new Date(r.created_at).toLocaleString()}</div>
               <div className="flex items-center gap-2">
                 <span className="text-xs px-2 py-[2px] rounded border">{r.status}</span>
                 <button onClick={()=>setStatus(r.id,'reviewing')} className="px-2 py-1.5 border rounded">Mark reviewing</button>

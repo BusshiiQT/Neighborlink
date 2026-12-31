@@ -37,11 +37,11 @@ git clone https://github.com/BusshiiQT/Neighborlink.git
 cd Neighborlink
 npm install
 npm run dev
+```
+
 Then open http://localhost:3000
 
-License
-MIT
+## License
 
-yaml
-Copy code
+MIT
 

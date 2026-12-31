@@ -77,11 +77,11 @@ export default function MyListingsPage() {
     <div className="max-w-6xl mx-auto px-4 py-6 space-y-6">
       <div className="flex items-center justify-between">
         <h1 className="text-xl font-semibold">My Listings</h1>
-        <a href="/create-listing" className="px-3 py-1.5 rounded-full bg-black text-white">New</a>
+        <a href="/create-listing" className="px-3 py-1.5 rounded-full bg-white text-black">New</a>
       </div>
 
       {listings.length === 0 ? (
-        <div className="text-slate-600">
+        <div className="text-slate-400">
           You haven’t posted anything yet. <a className="underline" href="/create-listing">Create your first listing</a>.
         </div>
       ) : (
@@ -91,7 +91,7 @@ export default function MyListingsPage() {
               <ListingCard listing={l} />
               <div className="mt-2 flex gap-2">
                 <a href={`/listing/${l.id}`} className="px-3 py-1.5 border rounded">View</a>
-                <button onClick={() => remove(l.id)} className="px-3 py-1.5 border rounded text-red-600">
+                <button onClick={() => remove(l.id)} className="px-3 py-1.5 border rounded text-red-400">
                   Delete
                 </button>
               </div>

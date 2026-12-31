@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import Link from 'next/link';
 import { useParams, useRouter } from 'next/navigation';
 import { supabase } from '@/lib/supabaseClient';
 import SmartReplies from '@/components/SmartReplies';
@@ -22,7 +23,14 @@ export default function ThreadPage() {
   const [loading, setLoading] = useState(true);
   const [msgs, setMsgs] = useState<Msg[]>([]);
   const [newMsg, setNewMsg] = useState('');
+  const [sending, setSending] = useState(false);
+  const [problem, setProblem] = useState('');
   const endRef = useRef<HTMLDivElement | null>(null);
+
+  // A sent message can arrive from both the insert and the realtime channel
+  const addMessage = useCallback((m: Msg) => {
+    setMsgs((prev) => (prev.some((x) => x.id === m.id) ? prev : [...prev, m]));
+  }, []);
 
   // Scroll to bottom when messages change
   useEffect(() => {
@@ -40,6 +48,20 @@ export default function ThreadPage() {
       }
       setMe(user.id);
 
+      // Only the buyer and seller can see a thread
+      const { data: thread, error: threadErr } = await supabase
+        .from('threads')
+        .select('id')
+        .eq('id', threadId)
+        .or(`buyer_id.eq.${user.id},seller_id.eq.${user.id}`)
+        .maybeSingle();
+      if (threadErr || !thread) {
+        if (threadErr) console.error(threadErr);
+        setProblem('This conversation could not be found.');
+        setLoading(false);
+        return;
+      }
+
       // Load history
       const { data: rows, error } = await supabase
         .from('messages')
@@ -49,6 +71,7 @@ export default function ThreadPage() {
 
       if (error) {
         console.error(error);
+        setProblem('Could not load this conversation. Please refresh the page.');
         setLoading(false);
         return;
       }
@@ -69,9 +92,9 @@ export default function ThreadPage() {
       .on(
         'postgres_changes',
         { event: 'INSERT', schema: 'public', table: 'messages', filter: `thread_id=eq.${threadId}` },
-        async (payload: any) => {
+        async (payload) => {
           const m = payload.new as Msg;
-          setMsgs((prev) => [...prev, m]);
+          addMessage(m);
           // If incoming from the other person, mark read
           if (me && m.sender_id !== me) {
             await supabase.rpc('mark_thread_read', { p_thread: threadId });
@@ -83,7 +106,7 @@ export default function ThreadPage() {
     return () => {
       supabase.removeChannel(channel);
     };
-  }, [threadId, me]);
+  }, [threadId, me, addMessage]);
 
   // Mark read when window regains focus (handy on desktop)
   useEffect(() => {
@@ -97,23 +120,27 @@ export default function ThreadPage() {
   }, [threadId]);
 
   async function send() {
-    if (!me) return;
+    if (!me || sending) return;
     const text = newMsg.trim();
     if (!text) return;
 
-    const { error } = await supabase.from('messages').insert([
+    setSending(true);
+    const { data: sent, error } = await supabase.from('messages').insert([
       {
         thread_id: threadId,
         sender_id: me,
         body: text,
       },
-    ]);
+    ]).select('id,thread_id,sender_id,body,created_at').single();
+    setSending(false);
 
     if (error) {
-      alert(error.message);
+      console.error(error);
+      alert('Your message was not sent. Please try again.');
       return;
     }
 
+    addMessage(sent as Msg);
     setNewMsg('');
     // Mark my thread as read after sending (resets my side of unread counter)
     await supabase.rpc('mark_thread_read', { p_thread: threadId });
@@ -128,6 +155,16 @@ export default function ThreadPage() {
       })),
     [msgs, me]
   );
+
+  if (problem) {
+    return (
+      <div className="max-w-4xl mx-auto px-4 py-6 space-y-3">
+        <h1 className="text-xl font-semibold">Conversation</h1>
+        <p className="text-slate-400">{problem}</p>
+        <Link href="/messages" className="underline">Back to messages</Link>
+      </div>
+    );
+  }
 
   return (
     <div className="max-w-4xl mx-auto px-4 py-6 flex flex-col gap-4">
@@ -182,7 +219,8 @@ export default function ThreadPage() {
         />
         <button
           onClick={send}
-          className="px-4 py-2 rounded bg-white text-black font-medium"
+          disabled={sending}
+          className="px-4 py-2 rounded bg-white text-black font-medium disabled:opacity-50"
         >
           Send
         </button>

@@ -11,15 +11,20 @@ export default function SmartReplies({ history, onPick }: {
 
   async function load() {
     setLoading(true);
-    const res = await fetch('/api/ai/replies', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ history }),
-    });
-    const data = await res.json();
-    setLoading(false);
-    if (data.error) return alert(data.error);
-    setSuggestions(data.suggestions || []);
+    try {
+      const res = await fetch('/api/ai/replies', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ history }),
+      });
+      const data = await res.json();
+      if (data.error) return alert(data.error);
+      setSuggestions(data.suggestions || []);
+    } catch {
+      alert('Could not load suggestions. Please try again.');
+    } finally {
+      setLoading(false);
+    }
   }
 
   return (

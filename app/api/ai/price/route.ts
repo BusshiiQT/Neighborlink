@@ -13,7 +13,11 @@ export async function POST(req: Request) {
     if (!user) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
 
     const body = await req.json();
-    const { title, description } = body ?? {};
+    const title = String(body?.title ?? '').slice(0, 200);
+    const description = String(body?.description ?? '').slice(0, 4000);
+    if (!title.trim() && !description.trim()) {
+      return NextResponse.json({ error: 'Add a title or description first.' }, { status: 400 });
+    }
 
     const DEMO = String(process.env.DEMO_MODE).toLowerCase() === 'true';
     const openai = process.env.OPENAI_API_KEY
@@ -40,18 +44,20 @@ export async function POST(req: Request) {
       model: 'gpt-4o-mini',
       messages: [{ role: 'user', content: prompt }],
       temperature: 0.4,
+      max_tokens: 300,
+      response_format: { type: 'json_object' },
     });
 
     const content = resp.choices[0]?.message?.content ?? '{}';
-    let parsed: any = {};
-    try {
-      parsed = JSON.parse(content);
-    } catch {
-      parsed = { suggestedPrice: null, reasoning: content };
+    const parsed = JSON.parse(content);
+    const suggestedPrice = Number(parsed?.suggestedPrice);
+    if (!Number.isFinite(suggestedPrice) || suggestedPrice <= 0) {
+      return NextResponse.json({ error: 'No price suggestion for this item.' }, { status: 502 });
     }
 
-    return NextResponse.json(parsed);
-  } catch (e: any) {
-    return NextResponse.json({ error: e?.message || 'AI error' }, { status: 500 });
+    return NextResponse.json({ suggestedPrice, reasoning: String(parsed?.reasoning ?? '') });
+  } catch (e) {
+    console.error('[AI price]', e);
+    return NextResponse.json({ error: 'The AI helper is unavailable right now.' }, { status: 500 });
   }
 }

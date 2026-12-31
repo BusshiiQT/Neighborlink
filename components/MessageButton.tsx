@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import { useRouter } from 'next/navigation';
 
@@ -12,10 +12,21 @@ export default function MessageButton({
   sellerId: string;
 }) {
   const [loading, setLoading] = useState(false);
+  const [isOwner, setIsOwner] = useState(false);
+  const [failed, setFailed] = useState(false);
   const router = useRouter();
+
+  useEffect(() => {
+    let active = true;
+    void supabase.auth.getUser().then(({ data }) => {
+      if (active) setIsOwner(data.user?.id === sellerId);
+    });
+    return () => { active = false; };
+  }, [sellerId]);
 
   async function startThread() {
     setLoading(true);
+    setFailed(false);
 
     const { data: userData } = await supabase.auth.getUser();
     const me = userData.user;
@@ -31,6 +42,7 @@ export default function MessageButton({
       .eq('listing_id', listingId)
       .eq('buyer_id', me.id)
       .eq('seller_id', sellerId)
+      .limit(1)
       .maybeSingle();
 
     let threadId = existing?.id;
@@ -47,6 +59,7 @@ export default function MessageButton({
 
       if (error) {
         console.error(error);
+        setFailed(true);
         setLoading(false);
         return;
       }
@@ -56,13 +69,28 @@ export default function MessageButton({
     router.push(`/messages/${threadId}`);
   }
 
+  if (isOwner) {
+    return (
+      <a href="/my-listings" className="block w-full rounded-lg border border-slate-600 py-2 text-center hover:bg-slate-900">
+        This is your listing
+      </a>
+    );
+  }
+
   return (
+    <>
     <button
       onClick={startThread}
       disabled={loading}
-      className="w-full rounded-lg bg-black text-white py-2 hover:bg-black/80 transition disabled:opacity-50"
+      className="w-full rounded-lg bg-white text-black font-medium py-2 hover:bg-slate-200 transition disabled:opacity-50"
     >
       {loading ? 'Opening…' : 'Message seller'}
     </button>
+    {failed && (
+      <p role="alert" className="mt-2 text-sm text-red-400">
+        Could not open the conversation. Please try again.
+      </p>
+    )}
+    </>
   );
 }

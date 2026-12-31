@@ -42,7 +42,7 @@ export default function SavedPage() {
     <div className="max-w-6xl mx-auto px-4 py-6 space-y-6">
       <h1 className="text-xl font-semibold">Saved</h1>
       {listings.length === 0 ? (
-        <div className="text-slate-600">You haven’t saved anything yet.</div>
+        <div className="text-slate-400">You haven’t saved anything yet.</div>
       ) : (
         <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-4">
           {listings.map((l) => <ListingCard key={l.id} listing={l} />)}

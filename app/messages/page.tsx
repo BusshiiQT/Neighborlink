@@ -43,6 +43,15 @@ export default async function MessagesPage() {
 
   const threads = (data as Thread[]) ?? [];
 
+  const titles = new Map<string, string>();
+  if (threads.length > 0) {
+    const { data: rows } = await supabase
+      .from('listings')
+      .select('id,title')
+      .in('id', [...new Set(threads.map((t) => t.listing_id))]);
+    for (const row of rows ?? []) titles.set(row.id, row.title);
+  }
+
   return (
     <main className="max-w-4xl mx-auto px-4 py-6">
       <h1 className="text-2xl font-semibold mb-6">Messages</h1>
@@ -76,7 +85,7 @@ export default async function MessagesPage() {
                   <div className="flex items-center justify-between gap-4">
                     <div>
                       <p className="font-medium">
-                        Conversation
+                        {titles.get(thread.listing_id) ?? 'Conversation'}
                       </p>
 
                       <p className="mt-1 text-sm text-slate-400">

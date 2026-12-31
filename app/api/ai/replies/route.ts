@@ -18,7 +18,14 @@ export async function POST(req: Request) {
     if (!user) return NextResponse.json({ error: 'Not signed in' }, { status: 401 });
 
     const body = await req.json();
-    const history: { sender: 'me' | 'them'; text: string }[] = body?.history ?? [];
+    const history: { sender: 'me' | 'them'; text: string }[] = (
+      Array.isArray(body?.history) ? body.history : []
+    )
+      .slice(-8)
+      .map((m: { sender?: unknown; text?: unknown } | null) => ({
+        sender: m?.sender === 'me' ? 'me' : 'them',
+        text: String(m?.text ?? '').slice(0, 1000),
+      }));
 
     if (DEMO || !openai) {
       return NextResponse.json({
@@ -43,12 +50,14 @@ export async function POST(req: Request) {
       model: 'gpt-4o-mini',
       messages: [{ role: 'user', content: prompt }],
       temperature: 0.5,
+      max_tokens: 300,
     });
 
     const raw = resp.choices[0]?.message?.content || '';
     const suggestions = raw.split('\n').map(s => s.trim()).filter(Boolean).slice(0, 3);
     return NextResponse.json({ suggestions });
-  } catch (e: any) {
-    return NextResponse.json({ error: e?.message || 'AI error' }, { status: 500 });
+  } catch (e) {
+    console.error('[AI replies]', e);
+    return NextResponse.json({ error: 'The AI helper is unavailable right now.' }, { status: 500 });
   }
 }

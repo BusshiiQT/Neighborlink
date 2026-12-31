@@ -2,8 +2,9 @@
 
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
+import { describeFilters, searchHref, toFilters } from '@/utils/searchFilters';
 
-type SavedSearch = { id: string; name: string; filters: any; last_seen_at: string; };
+type SavedSearch = { id: string; name: string; filters: Record<string, unknown> | null; last_seen_at: string; };
 
 export default function SavedSearchesPage() {
   const [rows, setRows] = useState<SavedSearch[]>([]);
@@ -32,7 +33,8 @@ export default function SavedSearchesPage() {
 
   async function remove(id: string) {
     if (!confirm('Delete this saved search?')) return;
-    await supabase.from('saved_searches').delete().eq('id', id);
+    const { error } = await supabase.from('saved_searches').delete().eq('id', id);
+    if (error) { alert('Could not delete this search. Please try again.'); return; }
     setRows((prev) => prev.filter((r) => r.id !== id));
   }
 
@@ -42,15 +44,15 @@ export default function SavedSearchesPage() {
     <div className="max-w-4xl mx-auto px-4 py-6 space-y-4">
       <h1 className="text-xl font-semibold">Saved searches</h1>
       {rows.length === 0 ? (
-        <div className="text-slate-600">No saved searches yet. Create one from the Search page.</div>
+        <div className="text-slate-400">No saved searches yet. Create one from the Search page.</div>
       ) : (
         <ul className="divide-y border rounded-lg">
           {rows.map((r) => (
             <li key={r.id} className="p-4 flex items-center justify-between gap-3">
               <div className="min-w-0">
                 <div className="font-medium truncate">{r.name}</div>
-                <div className="text-xs text-slate-600 truncate">
-                  {JSON.stringify(r.filters)}
+                <div className="text-xs text-slate-400 truncate">
+                  {describeFilters(toFilters(r.filters))}
                 </div>
               </div>
               <div className="flex items-center gap-2">
@@ -59,8 +61,8 @@ export default function SavedSearchesPage() {
                     {counts[r.id]} new
                   </span>
                 )}
-                <a href={`/search`} className="px-2 py-1.5 border rounded" onClick={() => markSeen(r.id)}>Open</a>
-                <button onClick={() => remove(r.id)} className="px-2 py-1.5 border rounded text-red-600">Delete</button>
+                <a href={searchHref(toFilters(r.filters))} className="px-2 py-1.5 border rounded" onClick={() => markSeen(r.id)}>Open</a>
+                <button onClick={() => remove(r.id)} className="px-2 py-1.5 border rounded text-red-400">Delete</button>
               </div>
             </li>
           ))}
