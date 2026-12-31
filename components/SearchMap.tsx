@@ -37,6 +37,10 @@ export default function SearchMap({ listings }: { listings: L[] }) {
   );
 
   return (
+    <>
+    {withCoords.length === 0 && (
+      <p className="text-slate-400">None of these listings has a map location yet.</p>
+    )}
     <div className="h-[70vh] w-full relative z-0 rounded-xl overflow-hidden border">
       <MapContainer center={center} zoom={10} style={{ height: '100%', width: '100%' }}>
         <TileLayer
@@ -61,5 +65,6 @@ export default function SearchMap({ listings }: { listings: L[] }) {
         })}
       </MapContainer>
     </div>
+    </>
   );
 }

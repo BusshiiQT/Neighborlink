@@ -5,15 +5,18 @@ import { supabase } from '@/lib/supabaseClient';
 
 type Cat = { id: number; name: string; slug: string };
 
-// A small fallback list so the form is never blocked
+// Used until the live list loads. IDs must match the categories table.
 const FALLBACK: Cat[] = [
-  { id: 1, name: 'Furniture', slug: 'furniture' },
-  { id: 2, name: 'Electronics', slug: 'electronics' },
-  { id: 3, name: 'Home & Kitchen', slug: 'home-kitchen' },
-  { id: 4, name: 'Services', slug: 'services' },
-  { id: 5, name: 'Jobs & Gigs', slug: 'jobs-gigs' },
-  { id: 6, name: 'Bikes & Sports', slug: 'bikes-sports' },
-  { id: 7, name: 'Other', slug: 'other' },
+  { id: 1, name: 'Housing & Rentals', slug: 'housing' },
+  { id: 2, name: 'Jobs & Gigs', slug: 'jobs' },
+  { id: 3, name: 'Cars & Trucks', slug: 'cars' },
+  { id: 4, name: 'Electronics', slug: 'electronics' },
+  { id: 5, name: 'Furniture & Appliances', slug: 'furniture' },
+  { id: 6, name: 'Tickets & Events', slug: 'tickets' },
+  { id: 7, name: 'Free & Giveaway', slug: 'free' },
+  { id: 8, name: 'Pets', slug: 'pets' },
+  { id: 9, name: 'Community', slug: 'community' },
+  { id: 10, name: 'Services', slug: 'services' },
 ];
 
 export default function CategorySelect({
