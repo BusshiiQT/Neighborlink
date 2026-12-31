@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import { useRouter } from 'next/navigation';
+import { deleteListing } from '@/utils/deleteListing';
 
 export default function MessageButton({
   listingId,
@@ -69,11 +70,37 @@ export default function MessageButton({
     router.push(`/messages/${threadId}`);
   }
 
+  async function remove() {
+    if (!confirm('Delete this listing and its photos? This cannot be undone.')) return;
+    setLoading(true);
+    setFailed(false);
+    if (await deleteListing(sellerId, listingId)) {
+      window.location.replace('/my-listings');
+      return;
+    }
+    setFailed(true);
+    setLoading(false);
+  }
+
   if (isOwner) {
     return (
-      <a href="/my-listings" className="block w-full rounded-lg border border-slate-600 py-2 text-center hover:bg-slate-900">
-        This is your listing
-      </a>
+      <div className="space-y-2">
+        <a href="/my-listings" className="block w-full rounded-lg border border-slate-600 py-2 text-center hover:bg-slate-900">
+          This is your listing
+        </a>
+        <button
+          onClick={remove}
+          disabled={loading}
+          className="w-full rounded-lg border border-red-400/60 py-2 text-red-400 hover:bg-slate-900 disabled:opacity-50"
+        >
+          {loading ? 'Deleting…' : 'Delete listing'}
+        </button>
+        {failed && (
+          <p role="alert" className="text-sm text-red-400">
+            Could not delete this listing. Please try again.
+          </p>
+        )}
+      </div>
     );
   }
 

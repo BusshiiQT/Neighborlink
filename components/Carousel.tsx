@@ -40,7 +40,7 @@ export default function Carousel({
   return (
     <div className="relative w-full">
       {/* main image */}
-      <div className={`relative w-full ${aspect} bg-slate-100`}>
+      <div className={`relative w-full ${aspect} bg-black`}>
         <Image
           key={images[i].url}
           src={images[i].url}
@@ -48,7 +48,7 @@ export default function Carousel({
           fill
           priority
           sizes="100vw"
-          className="object-cover"
+          className="object-contain"
         />
         {/* controls */}
         {images.length > 1 && (
