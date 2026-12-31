@@ -3,6 +3,7 @@
 import { useEffect, useState } from 'react';
 import { supabase } from '@/lib/supabaseClient';
 import ListingCard from '@/components/ListingCard';
+import { deleteListing } from '@/utils/deleteListing';
 
 type Listing = {
   id: string;
@@ -44,27 +45,8 @@ export default function MyListingsPage() {
     if (!userId) return;
     if (!confirm('Delete this listing and its images? This cannot be undone.')) return;
 
-    // 1) Delete Storage files for this listing (prefix = userId/listingId/)
-    const prefix = `${userId}/${id}/`;
-    // list files at that prefix (may need multiple depths; here we list the folder)
-    const { data: files, error: listErr } = await supabase
-      .storage
-      .from('listing-images')
-      .list(prefix, { limit: 100 });
-
-    if (listErr) console.error('list storage error:', listErr);
-
-    if (files && files.length) {
-      // build paths to remove
-      const paths = files.map((f) => `${prefix}${f.name}`);
-      const { error: rmErr } = await supabase.storage.from('listing-images').remove(paths);
-      if (rmErr) console.error('remove storage error:', rmErr);
-    }
-
-    // 2) Delete listing (FK cascade removes listing_media rows)
-    const { error: delErr } = await supabase.from('listings').delete().eq('id', id);
-    if (delErr) {
-      alert(delErr.message);
+    if (!(await deleteListing(userId, id))) {
+      alert('Could not delete this listing. Please try again.');
       return;
     }
 
